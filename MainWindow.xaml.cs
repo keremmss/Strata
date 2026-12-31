@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -34,6 +35,8 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings;
     private Forms.NotifyIcon? _trayIcon;
     private SettingsWindow? _settingsWindow;
+    private SwipeUpService? _swipeUpService;
+    private bool _isClosing;
     private IntPtr _hwnd;
     private string? _lastWallpaperPath;
 
@@ -60,8 +63,14 @@ public partial class MainWindow : Window
         RegisterHotKey(_hwnd, HOTKEY_EXIT, MOD_CONTROL | MOD_ALT, VK_Q);
 
         DesktopLayerService.AttachToDesktop(_hwnd);
+        _swipeUpService = new SwipeUpService();
+        _swipeUpService.DragMoved += OnSwipeDragMoved;
+        _swipeUpService.DragEnded += OnSwipeDragEnded;
         await ReloadWallpaperAndMaskAsync();
     }
+
+    private void OnSwipeDragMoved(double y) { if (_isClosing) return; Dispatcher.BeginInvoke(() => { RootTranslate.BeginAnimation(TranslateTransform.YProperty, null); RootGrid.BeginAnimation(OpacityProperty, null); RootTranslate.Y = y; RootGrid.Opacity = Math.Clamp(1.0 + y / (Math.Max(ActualHeight, 1) * 0.85), 0.15, 1.0); }); }
+    private void OnSwipeDragEnded(double y) { if (_isClosing) return; Dispatcher.BeginInvoke(() => { double h = Math.Max(ActualHeight, 1); var e = new CubicEase { EasingMode = EasingMode.EaseOut }; if (Math.Abs(y) >= h * 0.22) { _isClosing = true; var s = new DoubleAnimation(-h, TimeSpan.FromMilliseconds(260)) { EasingFunction = e }; s.Completed += (_, _) => ExitApp(); RootTranslate.BeginAnimation(TranslateTransform.YProperty, s); RootGrid.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(240)) { EasingFunction = e }); } else { RootTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(220)) { EasingFunction = e }); RootGrid.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(200)) { EasingFunction = e }); } }); }
 
     private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
@@ -208,6 +217,7 @@ public partial class MainWindow : Window
 
     private void ExitApp()
     {
+        _swipeUpService?.Dispose();
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
 
         if (_hwnd != IntPtr.Zero)
@@ -225,3 +235,4 @@ public partial class MainWindow : Window
         System.Windows.Application.Current.Shutdown();
     }
 }
+

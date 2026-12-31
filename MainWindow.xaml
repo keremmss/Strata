@@ -8,7 +8,7 @@
         ResizeMode="NoResize"
         WindowState="Maximized"
         Loaded="Window_Loaded">
-    <Grid>
+    <Grid x:Name="RootGrid"><Grid.RenderTransform><TranslateTransform x:Name="RootTranslate" Y="0" /></Grid.RenderTransform>
         <Image x:Name="WallpaperImage" Stretch="UniformToFill" />
 
         <StackPanel x:Name="ClockContainer"
@@ -35,3 +35,4 @@
         <Image x:Name="ForegroundImage" Stretch="UniformToFill" />
     </Grid>
 </Window>
+
